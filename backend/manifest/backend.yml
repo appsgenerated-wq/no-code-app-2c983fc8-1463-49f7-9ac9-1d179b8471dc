@@ -1,0 +1,86 @@
+name: ConstructFlow
+description: A project management application for construction teams.
+
+entities:
+  User:
+    authenticable: true
+    properties:
+      - name
+      - { name: email, type: email, validation: { required: true, unique: true } }
+      - { name: avatar, type: image, options: { sizes: { small: { width: 100, height: 100 } } } }
+      - { name: role, type: choice, options: { values: [Manager, Foreman, Worker], default: Worker, required: true } }
+    access_policies:
+      - role: admin
+        permissions: [create, read, update, delete]
+      - role: Manager
+        permissions: [read, update]
+        condition: "user.id === id"
+      - role: Foreman
+        permissions: [read, update]
+        condition: "user.id === id"
+      - role: Worker
+        permissions: [read, update]
+        condition: "user.id === id"
+
+  Project:
+    properties:
+      - { name: title, validation: { required: true } }
+      - { name: address, type: text }
+      - { name: status, type: choice, options: { values: ['Planning', 'In Progress', 'Completed'], default: 'Planning' } }
+      - { name: startDate, type: date }
+      - { name: endDate, type: date }
+    belongsTo:
+      - { name: manager, entity: User }
+    hasMany:
+      - Task
+      - DailyLog
+    access_policies:
+      - role: admin
+        permissions: [create, read, update, delete]
+      - role: Manager
+        permissions: [create, read, update, delete]
+        condition: "user.id === manager.id"
+      - role: Foreman
+        permissions: [read]
+      - role: Worker
+        permissions: [read]
+
+  Task:
+    properties:
+      - { name: title, validation: { required: true } }
+      - { name: description, type: text }
+      - { name: status, type: choice, options: { values: ['To Do', 'In Progress', 'Done'], default: 'To Do' } }
+      - { name: dueDate, type: date }
+    belongsTo:
+      - Project
+      - { name: assignee, entity: User, optional: true }
+    access_policies:
+      - role: admin
+        permissions: [create, read, update, delete]
+      - role: Manager
+        permissions: [create, read, update, delete]
+        condition: "user.id === project.manager.id"
+      - role: Foreman
+        permissions: [create, read, update]
+        # Condition to check if user is assigned to the project would be more complex
+        # For simplicity, we allow foremen on any project to update tasks
+      - role: Worker
+        permissions: [read, update]
+        condition: "user.id === assignee.id"
+
+  DailyLog:
+    properties:
+      - { name: logDate, type: date, validation: { required: true } }
+      - { name: notes, type: text, validation: { required: true } }
+      - { name: photo, type: image, options: { sizes: { thumbnail: { width: 400, height: 300 } } } }
+    belongsTo:
+      - Project
+      - { name: author, entity: User }
+    access_policies:
+      - role: admin
+        permissions: [create, read, update, delete]
+      - role: Manager
+        permissions: [create, read, update, delete]
+        condition: "user.id === project.manager.id"
+      - role: Foreman
+        permissions: [create, read, update]
